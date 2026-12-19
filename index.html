@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0d0f12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Hideout</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Shown until js/config.js has real Firebase values -->
+  <section id="screen-setup" class="screen">
+    <div class="pad narrow">
+      <h1 class="logo">Hideout</h1>
+      <p class="lede">Almost there. Paste your Firebase web config into <code>js/config.js</code>, then reload.</p>
+      <p class="muted">Setup steps are in <code>README.md</code>.</p>
+    </div>
+  </section>
+
+  <section id="screen-loading" class="screen active">
+    <div class="pad narrow center"><h1 class="logo">Hideout</h1><p class="muted" id="loading-msg">Connecting…</p></div>
+  </section>
+
+  <section id="screen-home" class="screen">
+    <div class="pad narrow">
+      <h1 class="logo">Hideout</h1>
+      <p class="lede">Real-world hide and seek. No accounts, no tracking. Locations are end-to-end encrypted and only shared during a round.</p>
+
+      <label class="field">
+        <span>Your name</span>
+        <input id="home-name" maxlength="20" autocomplete="nickname" placeholder="What friends call you">
+      </label>
+
+      <button id="btn-create" class="btn primary big">Host a game</button>
+
+      <div class="or"><span>or join</span></div>
+
+      <label class="field">
+        <span>Invite link</span>
+        <input id="home-join" placeholder="Paste the link a friend sent" autocomplete="off">
+      </label>
+      <button id="btn-join" class="btn big">Join game</button>
+      <p id="home-err" class="err"></p>
+    </div>
+  </section>
+
+  <section id="screen-lobby" class="screen">
+    <header class="bar">
+      <button id="btn-leave-lobby" class="btn ghost small">Leave</button>
+      <div class="bar-title">Lobby</div>
+      <button id="btn-invite" class="btn ghost small">Invite</button>
+    </header>
+
+    <div class="scroll">
+      <div class="pad">
+        <h2>Players <span id="lobby-count" class="muted"></span></h2>
+        <div class="seg" id="pref-seg" role="radiogroup" aria-label="Team preference">
+          <button data-pref="hunter">Hunter</button>
+          <button data-pref="random">Random</button>
+          <button data-pref="runner">Runner</button>
+        </div>
+        <ul id="lobby-players" class="players"></ul>
+
+        <h2>Zone</h2>
+        <p class="muted small" id="zone-hint"></p>
+        <div class="map-wrap"><div id="lobby-map" class="map"></div>
+          <button id="btn-zone-me" class="btn small map-btn host-only">Center on me</button>
+        </div>
+        <label class="field host-only">
+          <span>Zone size <b id="radius-label"></b></span>
+          <input type="range" id="set-radius" min="100" max="3000" step="50" value="500">
+        </label>
+
+        <h2>Rules</h2>
+        <div id="rules-summary" class="summary guest-only"></div>
+
+        <div class="host-only settings">
+          <label class="field"><span>Hunt length</span>
+            <select id="set-duration">
+              <option>5</option><option>10</option><option>15</option><option>20</option><option>30</option>
+              <option selected>45</option><option>60</option><option>90</option><option>120</option><option>180</option>
+            </select><em>min</em>
+          </label>
+          <label class="field"><span>Head start</span>
+            <select id="set-headstart">
+              <option>1</option><option>2</option><option>3</option><option>5</option>
+              <option selected>10</option><option>15</option><option>20</option><option>30</option>
+            </select><em>min</em>
+          </label>
+          <label class="field"><span>Ping hunters every</span>
+            <select id="set-ping">
+              <option value="0">Never</option><option>1</option><option>2</option><option>3</option>
+              <option selected>5</option><option>10</option><option>15</option><option>20</option><option>30</option>
+            </select><em>min</em>
+          </label>
+          <label class="field"><span>Mode</span>
+            <select id="set-mode">
+              <option value="classic">Classic: tagged runners are out</option>
+              <option value="infection">Infection: tagged runners become hunters</option>
+            </select>
+          </label>
+          <label class="field check"><input type="checkbox" id="set-shrink"><span>Shrinking zone</span></label>
+          <div id="shrink-opts" class="indent">
+            <label class="field"><span>Shrink every</span>
+              <select id="set-shrink-every">
+                <option>3</option><option>5</option><option selected>10</option><option>15</option><option>20</option>
+              </select><em>min</em>
+            </label>
+            <label class="field"><span>Final size <b id="final-label"></b></span>
+              <input type="range" id="set-final" min="50" max="3000" step="50" value="200">
+            </label>
+          </div>
+
+          <fieldset class="field">
+            <legend>Location while phones are locked</legend>
+            <p class="muted small">A website can't read location from a locked phone. Choose how to handle that.</p>
+            <label class="radio"><input type="radio" name="lockmode" value="awake" checked>
+              <span><b>Keep screen awake</b><br><span class="muted small">Accurate pings and zone checks. Uses more battery. Pocket mode blacks out the screen.</span></span></label>
+            <label class="radio"><input type="radio" name="lockmode" value="checkin">
+              <span><b>Check in at pings</b><br><span class="muted small">Lock your phone freely. Runners open the app at each ping to send their location. Honor system.</span></span></label>
+          </fieldset>
+          <label class="field"><span>Late check-in flagged after</span>
+            <select id="set-grace">
+              <option value="15">15 s</option><option value="30">30 s</option><option value="60" selected>1 min</option>
+              <option value="120">2 min</option><option value="300">5 min</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <button id="btn-start" class="btn primary big host-only">Start game</button>
+      <p class="muted center guest-only" id="wait-host">Waiting for the host to start…</p>
+    </footer>
+  </section>
+
+  <section id="screen-game" class="screen">
+    <div id="game-map" class="map full"></div>
+
+    <div class="hud">
+      <div class="hud-top">
+        <div class="role-chip" id="hud-role"></div>
+        <div class="hud-clock">
+          <div class="hud-phase" id="hud-phase"></div>
+          <div class="hud-time" id="hud-time">--:--</div>
+        </div>
+        <button class="btn ghost small" id="btn-menu" aria-label="Menu">•••</button>
+      </div>
+      <div class="hud-sub" id="hud-ping"></div>
+      <div class="banner" id="hud-banner" hidden></div>
+    </div>
+
+    <div class="game-actions">
+      <button class="btn round" id="btn-recenter" aria-label="Center on me">◎</button>
+      <button class="btn round" id="btn-pocket" aria-label="Pocket mode" hidden>☾</button>
+      <button class="btn round" id="btn-chat" aria-label="Team chat">✉<span class="dot" id="chat-dot" hidden></span></button>
+    </div>
+
+    <div class="game-foot">
+      <button class="btn danger big" id="btn-tagged" hidden>I got tagged</button>
+      <button class="btn primary big" id="btn-checkin" hidden>Send my location</button>
+    </div>
+  </section>
+
+  <section id="screen-results" class="screen">
+    <div class="scroll">
+      <div class="pad narrow">
+        <p class="muted center" id="res-kicker">Round over</p>
+        <h1 class="result-title" id="res-title"></h1>
+        <p class="center" id="res-sub"></p>
+        <h2>Timeline</h2>
+        <ul id="res-timeline" class="timeline"></ul>
+      </div>
+    </div>
+    <footer class="foot">
+      <button id="btn-again" class="btn primary big host-only">Back to lobby</button>
+      <p class="muted center guest-only">The host can start another round.</p>
+      <button id="btn-leave-results" class="btn ghost">Leave</button>
+    </footer>
+  </section>
+
+  <!-- Overlays -->
+  <div id="drawer" class="drawer" hidden>
+    <div class="drawer-head">
+      <b id="drawer-title">Team chat</b>
+      <button class="btn ghost small" id="btn-close-drawer">Close</button>
+    </div>
+    <ul id="chat-list" class="chat"></ul>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" maxlength="300" placeholder="Message your team" autocomplete="off">
+      <button class="btn primary">Send</button>
+    </form>
+  </div>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheet-card" id="sheet-card"></div>
+  </div>
+
+  <div id="pocket" class="pocket" hidden>
+    <div class="pocket-time" id="pocket-time"></div>
+    <div class="pocket-hint">Pocket mode. Double-tap to exit.</div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

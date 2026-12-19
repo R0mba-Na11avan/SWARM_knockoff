@@ -30,7 +30,7 @@ body {
   overscroll-behavior: none;
 }
 h1, h2 { margin: 0; letter-spacing: -0.01em; }
-h2 { font-size: 1.05rem; margin: 26px 0 10px; }
+h2 { font-size: 1.3rem; font-weight: 700; margin: 28px 0 10px; }
 code { background: var(--panel-2); padding: 1px 6px; border-radius: 6px; }
 [hidden] { display: none !important; }
 
